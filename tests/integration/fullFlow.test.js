@@ -42,6 +42,53 @@ jest.mock('../../src/services/usageService', () => ({
   trackUsage: jest.fn().mockResolvedValue({}),
 }));
 
+jest.mock('../../src/services/ocrService', () => ({
+  handleImageMessage: jest.fn().mockResolvedValue(null),
+}));
+
+jest.mock('../../src/services/voiceService', () => ({
+  handleVoiceMessage: jest.fn().mockResolvedValue(null),
+}));
+
+describe('Premium-only media', () => {
+  const { getGroupConfig } = require('../../src/services/databaseService');
+  const ocrService = require('../../src/services/ocrService');
+  const voiceService = require('../../src/services/voiceService');
+
+  const mediaEvent = (type) => ({
+    type: 'message',
+    message: { type, id: 'm1' },
+    source: { groupId: 'G1', userId: 'U1', type: 'group' },
+    replyToken: 'media_reply_token',
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    ['image', ocrService.handleImageMessage],
+    ['audio', voiceService.handleVoiceMessage],
+  ])('free group %s gets the upgrade reply and no API call', async (type, processor) => {
+    await handleMessage(mediaEvent(type), client);
+
+    expect(processor).not.toHaveBeenCalled();
+    expect(client.replyMessage).toHaveBeenCalledTimes(1);
+    expect(client.replyMessage.mock.calls[0][1].text).toMatch(/Premium/);
+  });
+
+  it.each([
+    ['image', ocrService.handleImageMessage],
+    ['audio', voiceService.handleVoiceMessage],
+  ])('premium group %s is processed', async (type, processor) => {
+    getGroupConfig.mockResolvedValueOnce({ groupId: 'G1', languages: ['en', 'th'], isPremium: true });
+
+    await handleMessage(mediaEvent(type), client);
+
+    expect(processor).toHaveBeenCalled();
+  });
+});
+
 describe('Full Flow Integration', () => {
   beforeEach(() => {
     jest.clearAllMocks();

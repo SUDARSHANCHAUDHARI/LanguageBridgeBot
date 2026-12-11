@@ -22,6 +22,23 @@ const { DEFAULT_SETTINGS, getLanguageInfo } = require('../config/constants');
 const { trackTranslation, trackError } = require('../services/analyticsService');
 const { isPremium } = require('../services/subscriptionService');
 
+const PREMIUM_FEATURE_MESSAGE = '⭐ Image and voice translation are Premium features.\n\nUpgrade to Premium to translate text in images and voice messages.';
+
+/**
+ * Reply with the upgrade message unless the group is premium
+ * @returns {Promise<boolean>} True if the group is premium
+ */
+async function requirePremium(groupId, replyToken, lineClient) {
+  if (await isPremium(groupId)) {
+    return true;
+  }
+  await lineClient.replyMessage(replyToken, {
+    type: 'text',
+    text: PREMIUM_FEATURE_MESSAGE,
+  });
+  return false;
+}
+
 /**
  * Handle incoming message event
  * @param {Object} event - LINE message event
@@ -252,6 +269,10 @@ async function handleImageMessage(event, lineClient) {
     console.log('From user:', event.source.userId);
     console.log('In group:', groupId);
 
+    if (!(await requirePremium(groupId, replyToken, lineClient))) {
+      return;
+    }
+
     // Get group configuration
     let groupConfig = await getGroupConfig(groupId);
     if (!groupConfig || !groupConfig.languages || groupConfig.languages.length === 0) {
@@ -315,6 +336,10 @@ async function handleVoiceMessage(event, lineClient) {
     console.log('Received voice message');
     console.log('From user:', event.source.userId);
     console.log('In group:', groupId);
+
+    if (!(await requirePremium(groupId, replyToken, lineClient))) {
+      return;
+    }
 
     // Get group configuration
     let groupConfig = await getGroupConfig(groupId);
