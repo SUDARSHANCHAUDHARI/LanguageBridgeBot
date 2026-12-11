@@ -1,5 +1,5 @@
-# Use Node.js 18 Alpine image
-FROM node:18-alpine
+# Use Node.js 24 LTS Alpine image (Node 18 is end of life)
+FROM node:24-alpine
 
 # Set working directory
 WORKDIR /app

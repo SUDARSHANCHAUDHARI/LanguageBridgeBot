@@ -66,7 +66,8 @@ async function handleTextMessage(event, lineClient) {
   const messageText = event.message.text;
 
   // Log the message
-  console.log('Received text message:', messageText);
+  // Length only: message bodies are user content and must not land in logs
+  console.log('Received text message, length:', messageText?.length);
   console.log('From user:', event.source.userId);
   console.log('In group:', groupId);
 
