@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # pnpm version comes from package.json "packageManager"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Not 18 (Dockerfile): locked lru-cache@11 needs Node 20 || >=22
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # No build script: plain Node app, lint stands in as the static check
+      - run: pnpm lint
+      - run: pnpm test
