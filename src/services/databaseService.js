@@ -120,24 +120,30 @@ async function saveGroupConfig(groupId, languages, options = {}) {
     // Determine mode based on language count
     const mode = languages.length === 2 ? 'bilingual' : 'multilingual';
 
-    const groupConfig = {
-      groupId,
-      groupName: options.groupName || `Group ${groupId}`,
+    // Only overwrite what the caller is changing; premium, counters and createdAt survive updates
+    const changes = {
+      ...options,
       languages,
       mode,
       isActive: true,
-      isPremium: options.isPremium || false,
-      messageCount: options.messageCount || 0,
-      characterCount: options.characterCount || 0,
-      createdAt: options.createdAt || now,
       lastUsedAt: now,
     };
 
+    // Defaults for a brand-new group (a field cannot be in both $set and $setOnInsert)
+    const insertDefaults = {
+      groupName: `Group ${groupId}`,
+      isPremium: false,
+      messageCount: 0,
+      characterCount: 0,
+      createdAt: now,
+    };
+    Object.keys(changes).forEach(key => delete insertDefaults[key]);
+
     // Upsert (insert or update)
-    await groupsCollection.updateOne(
+    const groupConfig = await groupsCollection.findOneAndUpdate(
       { groupId },
-      { $set: groupConfig },
-      { upsert: true }
+      { $set: changes, $setOnInsert: insertDefaults },
+      { upsert: true, returnDocument: 'after' }
     );
 
     console.log(`Group config saved: ${groupId} with languages: ${languages.join(', ')}`);
