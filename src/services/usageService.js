@@ -3,7 +3,11 @@
  * Tracks daily usage per group and enforces free tier limits
  */
 
-const { getGroupConfig, incrementUsage: dbIncrementUsage } = require('./databaseService');
+const {
+  getGroupConfig,
+  incrementUsage: dbIncrementUsage,
+  incrementDailyUsage,
+} = require('./databaseService');
 const { DEFAULT_SETTINGS } = require('../config/constants');
 
 /**
@@ -45,24 +49,14 @@ async function getDailyUsage(groupId) {
       };
     }
 
-    // For free tier, we track daily usage
-    // Note: This is a simplified version. In production, you might want to
-    // store daily usage in a separate collection with date-based tracking
-    // For now, we'll use a simple approach with lastUsedAt date
-
+    // Daily counters belong to dailyUsageDate; a different date means nothing used today
     const today = getTodayDateString();
-    const lastUsedDate = group.lastUsedAt 
-      ? new Date(group.lastUsedAt).toISOString().split('T')[0]
-      : null;
-
-    // If last used today, we need to track messages
-    // For simplicity, we'll check if it's the same day
-    // In production, implement proper daily tracking with a separate collection
+    const isToday = group.dailyUsageDate === today;
 
     return {
       date: today,
-      messageCount: lastUsedDate === today ? (group.dailyMessageCount || 0) : 0,
-      characterCount: lastUsedDate === today ? (group.dailyCharacterCount || 0) : 0,
+      messageCount: isToday ? (group.dailyMessageCount || 0) : 0,
+      characterCount: isToday ? (group.dailyCharacterCount || 0) : 0,
       limit: DEFAULT_SETTINGS.FREE_TIER_DAILY_LIMIT,
       isPremium: false,
     };
@@ -152,11 +146,7 @@ async function trackUsage(groupId, messageLength = 0) {
 
     // Increment usage in database
     await dbIncrementUsage(groupId, messageLength);
-
-    // Note: For proper daily tracking, you would update a daily usage collection
-    // This is a simplified version that uses the group's lastUsedAt date
-    // In production, implement a separate 'dailyUsage' collection with:
-    // { groupId, date, messageCount, characterCount }
+    await incrementDailyUsage(groupId, messageLength, usage.date);
   } catch (error) {
     console.error('Error tracking usage:', error);
     throw error;
