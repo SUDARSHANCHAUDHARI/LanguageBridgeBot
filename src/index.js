@@ -20,6 +20,9 @@ const app = express();
 // Disable X-Powered-By header
 app.disable('x-powered-by');
 
+// Railway sits one proxy hop in front; trust it so req.ip is the client, not the proxy
+app.set('trust proxy', 1);
+
 // Security middleware - Helmet with custom configuration
 app.use(helmet({
   contentSecurityPolicy: false, // Disable CSP for LINE webhooks
@@ -124,9 +127,9 @@ app.use('/dashboard/analytics', analyticsRouter);
 app.use('/dashboard', dashboardRouter);
 
 // LINE webhook endpoint with security middleware
+// No IP rate limit: LINE delivers from a few shared IPs; signature + group limits apply instead
 app.post('/webhook',
-  validateLineSignature,     // LINE signature validation (first, so unsigned floods cannot burn the IP budget LINE shares)
-  rateLimiter,              // IP-based rate limiting
+  validateLineSignature,     // LINE signature validation
   groupRateLimiter,          // Group-based rate limiting
   async (req, res) => {
     try {

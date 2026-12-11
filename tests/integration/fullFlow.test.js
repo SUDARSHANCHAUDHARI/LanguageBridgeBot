@@ -123,4 +123,23 @@ describe('Full Flow Integration', () => {
     // Command should be handled (translation should not be called)
     expect(client.replyMessage).toHaveBeenCalled();
   });
+
+  it('should not log message content or raw LINE ids', async () => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const event = {
+      type: 'message',
+      message: { type: 'text', text: 'Private secret plan' },
+      source: { userId: 'U1234567890', groupId: 'Cgroup987', type: 'group' },
+      replyToken: 'test_reply_token',
+    };
+
+    await handleMessage(event, client);
+
+    const logged = logSpy.mock.calls.flat().map(String).join('\n');
+    logSpy.mockRestore();
+    expect(logged).toContain('Received text message');
+    expect(logged).not.toContain('Private secret plan');
+    expect(logged).not.toContain('U1234567890');
+    expect(logged).not.toContain('Cgroup987');
+  });
 });
