@@ -59,6 +59,21 @@ describe('Webhook Integration', () => {
     expect(response.status).toBe(401);
   });
 
+  it('should not IP rate-limit signed webhooks (LINE sends from a few shared IPs)', async () => {
+    const body = { events: [] };
+    const signature = generateSignature(JSON.stringify(body));
+
+    let response;
+    for (let i = 0; i < 101; i++) {
+      response = await request(app)
+        .post('/webhook')
+        .set('X-Line-Signature', signature)
+        .send(body);
+    }
+
+    expect(response.status).toBe(200);
+  });
+
   it('should report degraded health when database is not connected', async () => {
     const response = await request(app).get('/health');
     expect(response.status).toBe(503);

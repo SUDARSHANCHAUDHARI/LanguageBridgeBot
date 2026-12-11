@@ -4,6 +4,7 @@
  * Checks for commands first, then processes translations
  */
 
+const crypto = require('crypto');
 const { handleCommand } = require('./commands');
 const { detectLanguage, translateToMultiple } = require('../services/translationService');
 const { getGroupConfig, saveGroupConfig, incrementUsage } = require('../services/databaseService');
@@ -21,6 +22,9 @@ const { shouldBlockMessage } = require('../utils/antiSpam');
 const { DEFAULT_SETTINGS, getLanguageInfo } = require('../config/constants');
 const { trackTranslation, trackError } = require('../services/analyticsService');
 const { isPremium } = require('../services/subscriptionService');
+
+// Short one-way id for log correlation without exposing LINE user/group ids
+const hashId = (id) => crypto.createHash('sha256').update(String(id)).digest('hex').substring(0, 12);
 
 const PREMIUM_FEATURE_MESSAGE = '⭐ Image and voice translation are Premium features.\n\nUpgrade to Premium to translate text in images and voice messages.';
 
@@ -85,8 +89,7 @@ async function handleTextMessage(event, lineClient) {
   // Log the message
   // Length only: message bodies are user content and must not land in logs
   console.log('Received text message, length:', messageText?.length);
-  console.log('From user:', event.source.userId);
-  console.log('In group:', groupId);
+  console.log(`From user ${hashId(event.source.userId)} in group ${hashId(groupId)}`);
 
     // Check if message is from a bot (ignore bot messages)
     if (isBotMessage(event)) {
@@ -265,9 +268,7 @@ async function handleImageMessage(event, lineClient) {
     const groupId = event.source.groupId || event.source.userId;
     const replyToken = event.replyToken;
 
-    console.log('Received image message');
-    console.log('From user:', event.source.userId);
-    console.log('In group:', groupId);
+    console.log(`Received image message from user ${hashId(event.source.userId)} in group ${hashId(groupId)}`);
 
     if (!(await requirePremium(groupId, replyToken, lineClient))) {
       return;
@@ -333,9 +334,7 @@ async function handleVoiceMessage(event, lineClient) {
     const groupId = event.source.groupId || event.source.userId;
     const replyToken = event.replyToken;
 
-    console.log('Received voice message');
-    console.log('From user:', event.source.userId);
-    console.log('In group:', groupId);
+    console.log(`Received voice message from user ${hashId(event.source.userId)} in group ${hashId(groupId)}`);
 
     if (!(await requirePremium(groupId, replyToken, lineClient))) {
       return;
