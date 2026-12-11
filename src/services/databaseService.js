@@ -182,6 +182,43 @@ async function incrementUsage(groupId, messageLength) {
 }
 
 /**
+ * Increment daily usage counters, resetting them when the date changes
+ * @param {string} groupId - LINE group ID or user ID
+ * @param {number} messageLength - Length of the message in characters
+ * @param {string} date - Today's date string (YYYY-MM-DD)
+ * @returns {Promise<void>}
+ */
+async function incrementDailyUsage(groupId, messageLength, date) {
+  try {
+    if (!db) {
+      throw new Error('Database not connected');
+    }
+
+    const groupsCollection = db.collection('groups');
+    const sameDay = { $eq: ['$dailyUsageDate', date] };
+    const length = messageLength || 0;
+
+    // Pipeline update keeps the date check and increment atomic
+    await groupsCollection.updateOne({ groupId }, [
+      {
+        $set: {
+          dailyMessageCount: {
+            $cond: [sameDay, { $add: [{ $ifNull: ['$dailyMessageCount', 0] }, 1] }, 1],
+          },
+          dailyCharacterCount: {
+            $cond: [sameDay, { $add: [{ $ifNull: ['$dailyCharacterCount', 0] }, length] }, length],
+          },
+          dailyUsageDate: date,
+        },
+      },
+    ]);
+  } catch (error) {
+    console.error('Error incrementing daily usage:', error);
+    throw new Error(`Failed to increment daily usage: ${error.message}`);
+  }
+}
+
+/**
  * Get group statistics
  * @param {string} groupId - LINE group ID or user ID
  * @returns {Promise<Object>} Group statistics
@@ -326,6 +363,7 @@ module.exports = {
   getGroupConfig,
   saveGroupConfig,
   incrementUsage,
+  incrementDailyUsage,
   getGroupStats,
   checkUsageLimit,
   getAllActiveGroups,
