@@ -122,7 +122,7 @@ router.get('/languages', authenticate, async (req, res) => {
 router.get('/performance', authenticate, async (req, res) => {
   try {
     const analytics = await getAnalytics();
-    const health = await require('../services/monitoringService').getHealthStatus();
+    const health = await require('../services/monitoringService').checkHealth();
     
     res.json({
       status: 'ok',

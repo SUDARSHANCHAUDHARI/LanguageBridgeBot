@@ -119,13 +119,14 @@ setupSwagger(app);
 // Dashboard routes
 const dashboardRouter = require('./dashboard/index');
 const analyticsRouter = require('./dashboard/analytics');
-app.use('/dashboard', dashboardRouter);
+// Analytics first: the dashboard router's own GET /analytics would otherwise shadow it
 app.use('/dashboard/analytics', analyticsRouter);
+app.use('/dashboard', dashboardRouter);
 
 // LINE webhook endpoint with security middleware
 app.post('/webhook',
+  validateLineSignature,     // LINE signature validation (first, so unsigned floods cannot burn the IP budget LINE shares)
   rateLimiter,              // IP-based rate limiting
-  validateLineSignature,     // LINE signature validation
   groupRateLimiter,          // Group-based rate limiting
   async (req, res) => {
     try {
