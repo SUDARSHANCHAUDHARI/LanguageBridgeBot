@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # pnpm version comes from package.json "packageManager"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           # Not 18 (Dockerfile): locked lru-cache@11 needs Node 20 || >=22
